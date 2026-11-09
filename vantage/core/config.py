@@ -29,7 +29,7 @@ class ProgramProfile:
     platform: str = ""  # e.g. hackerone, bugcrowd, private
 
     @classmethod
-    def from_dict(cls, data: dict) -> "ProgramProfile":
+    def from_dict(cls, data: dict) -> ProgramProfile:
         if not isinstance(data, dict):
             raise ConfigError("Program profile must be a mapping.")
 
@@ -72,7 +72,7 @@ class ProgramProfile:
         )
 
     @classmethod
-    def load(cls, path: str | Path) -> "ProgramProfile":
+    def load(cls, path: str | Path) -> ProgramProfile:
         p = Path(path)
         if not p.is_file():
             raise ConfigError(f"Program profile not found: {p}")

@@ -2,4 +2,4 @@
 
 from .engine import FindingVerdict, ValidateEngine, ValidateSummary
 
-__all__ = ["ValidateEngine", "ValidateSummary", "FindingVerdict"]
+__all__ = ["FindingVerdict", "ValidateEngine", "ValidateSummary"]

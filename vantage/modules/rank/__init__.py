@@ -2,4 +2,4 @@
 
 from .engine import AssetRanking, RankEngine, TechniqueMatch
 
-__all__ = ["RankEngine", "AssetRanking", "TechniqueMatch"]
+__all__ = ["AssetRanking", "RankEngine", "TechniqueMatch"]

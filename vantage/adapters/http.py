@@ -37,14 +37,14 @@ class HttpClient(Protocol):
 
 
 class _NoRedirect(urllib.request.HTTPRedirectHandler):
-    def redirect_request(self, req, fp, code, msg, headers, newurl):  # noqa: D401, ANN001
+    def redirect_request(self, req, fp, code, msg, headers, newurl):
         return None  # do not follow; surfaces the 3xx as an HTTPError
 
 
 def _response_from(obj, url: str, max_bytes: int) -> Response:
     try:
         raw = obj.read(max_bytes)
-    except Exception:  # noqa: BLE001 - body is best-effort
+    except Exception:  # body is best-effort; never let a read failure abort a probe
         raw = b""
     text = raw.decode("utf-8", "replace") if isinstance(raw, bytes) else str(raw)
     headers = {str(k).lower(): str(v) for k, v in dict(obj.headers).items()}
@@ -76,12 +76,12 @@ class UrllibClient:
         if headers:
             h.update(headers)
         try:
-            req = urllib.request.Request(url, headers=h, method="GET")  # noqa: S310
+            req = urllib.request.Request(url, headers=h, method="GET")
         except ValueError:
             return None
         opener = self._follow if allow_redirects else self._nofollow
         try:
-            resp = opener.open(req, timeout=timeout)  # noqa: S310
+            resp = opener.open(req, timeout=timeout)
         except urllib.error.HTTPError as e:
             return _response_from(e, url, self.max_bytes)  # 3xx/4xx/5xx still a response
         except (urllib.error.URLError, TimeoutError, OSError, ValueError):

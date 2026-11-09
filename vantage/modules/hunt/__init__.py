@@ -8,14 +8,14 @@ must still clear the 7-Question Gate in the validate phase.
 """
 
 from .context import CANARY_ORIGIN, HuntContext
-from .engine import HuntEngine, HuntSummary
 from .detectors import Detector, default_detectors
+from .engine import HuntEngine, HuntSummary
 
 __all__ = [
-    "HuntContext",
     "CANARY_ORIGIN",
+    "Detector",
+    "HuntContext",
     "HuntEngine",
     "HuntSummary",
-    "Detector",
     "default_detectors",
 ]

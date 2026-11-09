@@ -1,6 +1,6 @@
-from vantage.core.scope import OutOfScopeError, Scope, extract_host
-
 import pytest
+
+from vantage.core.scope import OutOfScopeError, Scope, extract_host
 
 
 def test_extract_host_variants():

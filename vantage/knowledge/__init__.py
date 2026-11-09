@@ -10,10 +10,10 @@ from .loader import DEFAULT_TECHNIQUES_PATH, KnowledgeError, default_techniques,
 from .models import Signals, Technique
 
 __all__ = [
-    "Signals",
-    "Technique",
-    "load_techniques",
-    "default_techniques",
     "DEFAULT_TECHNIQUES_PATH",
     "KnowledgeError",
+    "Signals",
+    "Technique",
+    "default_techniques",
+    "load_techniques",
 ]

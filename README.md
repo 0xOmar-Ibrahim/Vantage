@@ -166,7 +166,9 @@ evidence hygiene, severity, dedup). Passers are marked `validated=True` and
 become eligible for reporting; blocked candidates are returned with the exact
 questions they failed, so the gap is actionable. The `recon → rank → hunt →
 validate` chain is now complete end to end. Reporting (Phase 5) is next.
-Currently **179 tests** passing.
+Currently **192 tests** passing (including live tests against a real local HTTP
+server, full-pipeline integration, and rate-limiter thread-safety), with a clean
+`ruff` lint.
 
 ## License
 

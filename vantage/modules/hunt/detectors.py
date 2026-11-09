@@ -7,6 +7,7 @@ paths. They flag *candidates* for human validation — they never exploit.
 
 from __future__ import annotations
 
+from typing import ClassVar
 from urllib.parse import urlencode, urlsplit, urlunsplit
 
 from ...core.models import Finding, Severity
@@ -25,16 +26,16 @@ class Detector:
     technique_id: str = ""
     name: str = ""
 
-    def run(self, asset, base_url: str, ctx: HuntContext) -> list[Finding]:  # noqa: ANN001
+    def run(self, asset, base_url: str, ctx: HuntContext) -> list[Finding]:
         raise NotImplementedError
 
 
 class OpenRedirectDetector(Detector):
     technique_id = "open-redirect"
     name = "Open Redirect"
-    params = ["redirect", "url", "next", "dest", "return", "continue", "goto", "r"]
+    params: ClassVar[list[str]] = ["redirect", "url", "next", "dest", "return", "continue", "goto", "r"]
 
-    def run(self, asset, base_url, ctx):  # noqa: ANN001
+    def run(self, asset, base_url, ctx):
         findings: list[Finding] = []
         canary_host = urlsplit(CANARY_ORIGIN).netloc
         for param in self.params:
@@ -55,8 +56,10 @@ class OpenRedirectDetector(Detector):
                         evidence=f"GET {url}\n-> {resp.status} Location: {location}",
                         repro_steps=[
                             f"Request {url}",
-                            f"Observe a {resp.status} redirect to the attacker-controlled host "
-                            f"in the Location header ({location})",
+                            (
+                                f"Observe a {resp.status} redirect to the attacker-controlled "
+                                f"host in the Location header ({location})"
+                            ),
                         ],
                     )
                 )
@@ -68,7 +71,7 @@ class CorsDetector(Detector):
     technique_id = "cors"
     name = "CORS Misconfiguration"
 
-    def run(self, asset, base_url, ctx):  # noqa: ANN001
+    def run(self, asset, base_url, ctx):
         resp = ctx.fetch(base_url, headers={"Origin": CANARY_ORIGIN})
         if resp is None:
             return []
@@ -108,12 +111,12 @@ class CorsDetector(Detector):
 class ExposedAdminDetector(Detector):
     technique_id = "exposed-admin"
     name = "Exposed Admin / Management Interface"
-    paths = [
+    paths: ClassVar[list[str]] = [
         "/admin", "/administrator", "/manager/html", "/actuator", "/actuator/health",
         "/console", "/server-status", "/phpmyadmin/", "/.git/config",
     ]
 
-    def run(self, asset, base_url, ctx):  # noqa: ANN001
+    def run(self, asset, base_url, ctx):
         findings: list[Finding] = []
         for path in self.paths:
             url = base_url.rstrip("/") + path
@@ -140,9 +143,9 @@ class ReflectionDetector(Detector):
 
     technique_id = "xss-reflected"
     name = "Reflected Input (potential XSS)"
-    params = ["q", "search", "s", "query", "name", "redirect"]
+    params: ClassVar[list[str]] = ["q", "search", "s", "query", "name", "redirect"]
 
-    def run(self, asset, base_url, ctx):  # noqa: ANN001
+    def run(self, asset, base_url, ctx):
         findings: list[Finding] = []
         token = f"vtgref{ctx.canary}"
         for param in self.params:
@@ -163,8 +166,10 @@ class ReflectionDetector(Detector):
                     ),
                     repro_steps=[
                         f"Request {url}",
-                        f"Observe the marker {token!r} is reflected verbatim in the response "
-                        "(verify HTML context before claiming XSS)",
+                        (
+                            f"Observe the marker {token!r} is reflected verbatim in the "
+                            "response (verify HTML context before claiming XSS)"
+                        ),
                     ],
                 )
             )

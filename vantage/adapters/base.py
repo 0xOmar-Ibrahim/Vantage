@@ -60,7 +60,7 @@ class ToolAdapter:
         Raises FileNotFoundError if the binary is missing; callers should check
         `available` first for graceful degradation.
         """
-        proc = subprocess.run(  # noqa: S603 — fixed argv, no shell
+        proc = subprocess.run(
             [self.binary, *args],
             input=input_text,
             capture_output=True,

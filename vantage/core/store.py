@@ -10,6 +10,7 @@ from __future__ import annotations
 import json
 import sqlite3
 from pathlib import Path
+from typing import Self
 
 from .models import Asset, Finding, Run, Severity
 
@@ -77,7 +78,7 @@ class Store:
         self.conn.executescript(_SCHEMA)
         self.conn.commit()
 
-    def __enter__(self) -> "Store":
+    def __enter__(self) -> Self:
         return self
 
     def __exit__(self, *exc) -> None:

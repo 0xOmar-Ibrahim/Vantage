@@ -11,8 +11,8 @@ import sys
 
 from . import __version__
 from .adapters import DnsxAdapter, HttpxAdapter, SubfinderAdapter
-from .core.config import ConfigError, ProgramProfile
 from .adapters.http import UrllibClient
+from .core.config import ConfigError, ProgramProfile
 from .core.engine import RateLimiter
 from .core.store import Store
 from .modules.hunt import HuntEngine
