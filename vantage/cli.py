@@ -28,6 +28,7 @@ from .modules.hunt import HuntEngine
 from .modules.rank import RankEngine
 from .modules.recon import ReconPipeline
 from .modules.validate import ValidateEngine
+from .orchestrator import run_pipeline
 from .reports import ReportEngine
 
 
@@ -165,6 +166,43 @@ def _cmd_report(args: argparse.Namespace) -> int:
     return 0
 
 
+def _cmd_run(args: argparse.Namespace) -> int:
+    try:
+        profile = ProgramProfile.load(args.profile)
+    except ConfigError as exc:
+        print(f"invalid profile: {exc}", file=sys.stderr)
+        return 1
+    print(
+        f"Running full pipeline for {profile.name!r} "
+        f"(authorization: {profile.authorization}) — scope-gated, rate-limited.\n",
+        file=sys.stderr,
+    )
+    do_report = not args.no_report
+    with Store(args.db) as store:
+        result = run_pipeline(
+            profile,
+            store,
+            max_assets=args.max_assets,
+            timeout=args.timeout,
+            report_fmt=args.format,
+            record=args.record,
+            do_report=do_report,
+            echo=lambda s: print(s, file=sys.stderr),
+        )
+    if do_report and result.report is not None:
+        if args.out:
+            with open(args.out, "w", encoding="utf-8") as fh:
+                fh.write(result.report.content)
+            print(
+                f"\nWrote report ({result.report.total} finding(s), "
+                f"{result.report.new} new) to {args.out}",
+                file=sys.stderr,
+            )
+        else:
+            print(result.report.content)
+    return 0
+
+
 def build_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(
         prog="vantage",
@@ -222,6 +260,22 @@ def build_parser() -> argparse.ArgumentParser:
         help="Mark reported findings so later runs can show what's new.",
     )
     p_rep.set_defaults(func=_cmd_report)
+
+    p_run = sub.add_parser(
+        "run", help="Run the full pipeline: recon -> rank -> hunt -> validate -> report."
+    )
+    p_run.add_argument("profile", help="Path to the program profile YAML.")
+    p_run.add_argument("--db", default="vantage.sqlite", help="SQLite store path.")
+    p_run.add_argument("--max-assets", type=int, default=25, help="Max assets to hunt.")
+    p_run.add_argument("--timeout", type=int, default=10, help="Per-request timeout (s).")
+    p_run.add_argument("--format", choices=["md", "json"], default="md", help="Report format.")
+    p_run.add_argument("--out", help="Write the report to this file instead of stdout.")
+    p_run.add_argument(
+        "--record", action=argparse.BooleanOptionalAction, default=True,
+        help="Record reported findings so later runs show what's new (default: on).",
+    )
+    p_run.add_argument("--no-report", action="store_true", help="Stop after validate.")
+    p_run.set_defaults(func=_cmd_run)
 
     return parser
 

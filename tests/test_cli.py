@@ -140,6 +140,26 @@ def test_validate_runs(tmp_path, capsys):
     assert "validated:   1" in out
 
 
+def test_run_full_pipeline_cli(tmp_path, capsys):
+    # no external tools + nothing in scope reachable -> pipeline completes cleanly,
+    # progress on stderr, empty report on stdout.
+    p = _write_profile(tmp_path / "acme.yml")
+    db = str(tmp_path / "db.sqlite")
+    assert main(["run", p, "--db", db]) == 0
+    captured = capsys.readouterr()
+    assert "[1/5]" in captured.err and "[5/5]" in captured.err
+    assert "Vantage Report" in captured.out  # report printed to stdout
+
+
+def test_run_no_report_cli(tmp_path, capsys):
+    p = _write_profile(tmp_path / "acme.yml")
+    db = str(tmp_path / "db.sqlite")
+    assert main(["run", p, "--db", db, "--no-report"]) == 0
+    captured = capsys.readouterr()
+    assert "skipped" in captured.err
+    assert "Vantage Report" not in captured.out
+
+
 def test_report_stdout_and_file(tmp_path, capsys):
     from vantage.core.models import Finding, Severity
     from vantage.core.store import Store

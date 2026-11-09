@@ -76,7 +76,8 @@ vantage/
 │       └── loader.py       #  validated YAML loader
 ├── adapters/           # wrappers for OSS CLIs (subfinder, dnsx, httpx, naabu, nuclei)
 ├── reports/            # CVSS scoring + Markdown/JSON renderers + cross-run diff
-└── cli.py              # vantage recon|rank|hunt|validate|report <program>
+├── orchestrator.py     # `vantage run` — chains all five phases over one store
+└── cli.py              # vantage run|recon|rank|hunt|validate|report <program>
 ```
 
 ### Design principles
@@ -116,6 +117,13 @@ vantage/
 
 ```bash
 pip install -e ".[dev]"
+
+# Run the whole pipeline in one command: recon -> rank -> hunt -> validate -> report
+# (progress on stderr, the report on stdout)
+vantage run programs/example.yml --db vantage.sqlite
+vantage run programs/example.yml --db vantage.sqlite --format json --out report.json
+
+# ...or drive each phase individually:
 
 # Validate a program profile (rejects profiles with no authorization or scope)
 vantage validate-profile programs/example.yml
@@ -172,6 +180,10 @@ flagged and, with `--record`, tracked so later reports show only what changed).
 Only findings that passed the 7-Question Gate are ever reported. Currently **205
 tests** passing (unit, CLI, live HTTP server, full-pipeline integration,
 concurrency), with a clean `ruff` lint.
+
+**`vantage run` (v0.8.0)** chains all five phases over one store in a single
+command, so a whole engagement runs end to end: `vantage run programs/example.yml`.
+Progress is written to stderr and the final report to stdout.
 
 ## License
 
