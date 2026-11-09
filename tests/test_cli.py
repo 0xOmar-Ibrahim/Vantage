@@ -79,6 +79,29 @@ def test_recon_runs_with_tools_absent(tmp_path, capsys):
     assert "Recon summary" in out
 
 
+def test_rank_no_assets(tmp_path, capsys):
+    p = _write_profile(tmp_path / "acme.yml")
+    db = str(tmp_path / "db.sqlite")
+    assert main(["rank", p, "--db", db]) == 0
+    assert "No assets to rank" in capsys.readouterr().out
+
+
+def test_rank_with_assets(tmp_path, capsys):
+    from vantage.core.models import Asset
+    from vantage.core.store import Store
+
+    p = _write_profile(tmp_path / "acme.yml")
+    db = str(tmp_path / "db.sqlite")
+    with Store(db) as store:
+        store.upsert_asset(
+            Asset(program="acme", host="admin.acme.com", port=8080, scheme="http")
+        )
+    assert main(["rank", p, "--db", db, "--top", "5"]) == 0
+    out = capsys.readouterr().out
+    assert "ranked assets" in out
+    assert "admin.acme.com" in out
+
+
 def test_recon_bad_profile(tmp_path, capsys):
     bad = tmp_path / "bad.yml"
     bad.write_text("name: x\n", encoding="utf-8")

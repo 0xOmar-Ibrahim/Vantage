@@ -70,9 +70,10 @@ vantage/
 │   ├── rank/           # phase 2 — attack-surface scoring + routing
 │   ├── hunt/           # phase 3 — vulnerability detection logic
 │   └── validate/       # phase 4 — reproduction + gate enforcement
-├── knowledge/          # Vantage's OWN distilled data (not external plugins)
-│   ├── techniques.yml  #    vuln classes, signals, test patterns
-│   └── severity.yml    #    CVSS mapping + accepted-impact rules
+│   └── knowledge/      # Vantage's OWN distilled data (not external plugins)
+│       ├── techniques.yml  #  vuln classes, signals, routing weights
+│       ├── models.py       #  Technique / Signals data models
+│       └── loader.py       #  validated YAML loader
 ├── adapters/           # wrappers for OSS CLIs (subfinder, dnsx, httpx, naabu, nuclei)
 ├── reports/            # evidence hygiene + md/html/json exporters + templates
 └── cli.py              # vantage recon|rank|hunt|validate|report <program>
@@ -104,7 +105,7 @@ vantage/
 |-------|-------------|--------|
 | **0** | Scaffold + `scope.py` + `gate.py` + SQLite schema + tests | ✅ v0.2.0 |
 | **1** | `recon/` — subfinder → dnsx → httpx, scope-gated, into asset store | ✅ v0.3.0 |
-| **2** | `rank/` — attack-surface scoring + routing | ⬜ planned |
+| **2** | `rank/` — attack-surface scoring + technique routing | ✅ v0.4.0 |
 | **3** | `knowledge/techniques.yml` + `hunt/` native detectors | ⬜ planned |
 | **4** | `validate/` — 7-Question Gate + reproduction capture | ⬜ planned |
 | **5** | `reports/` — evidence hygiene, CVSS, templates, cross-run diffs | ⬜ planned |
@@ -128,6 +129,9 @@ vantage doctor
 # Run scope-gated recon (subfinder -> dnsx -> httpx) into the asset store
 vantage recon programs/example.yml --db vantage.sqlite
 
+# Score the discovered assets and route each to relevant techniques
+vantage rank programs/example.yml --db vantage.sqlite --top 20
+
 # Run the test suite
 pytest -q
 ```
@@ -140,10 +144,12 @@ absent), so Vantage runs without them — just with reduced coverage.
 
 ## Status
 
-**Phase 1 complete (v0.3.0).** On top of the Phase 0 safety core, recon now runs
-subfinder → dnsx → httpx with scope enforced at every stage, a token-bucket rate
-limiter, graceful degradation, and deduped persistence into the asset store.
-Map & Rank (Phase 2) is next.
+**Phase 2 complete (v0.4.0).** On top of recon, the ranking engine now scores
+each asset's attack surface and routes it to the relevant vulnerability classes
+using Vantage's native `knowledge/techniques.yml`. Rankings are persisted and
+sorted so the hunt phase can work the highest-value assets first. The `knowledge`
+base is Vantage's own data — no external plugins. Native hunt detectors (Phase 3)
+are next. Currently **149 tests** passing.
 
 ## License
 

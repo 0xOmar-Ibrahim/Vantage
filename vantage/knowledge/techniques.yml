@@ -1,0 +1,109 @@
+# Vantage technique knowledge base.
+#
+# This is Vantage's own, native re-expression of bug-hunting methodology as
+# data — distilled from studying external references, not loaded from them.
+# Each technique routes to an asset when its signals match (or always_consider
+# is true). The ranker scores assets from these; the hunt phase will later use
+# the same ids to select detectors.
+#
+# Fields:
+#   id              stable identifier (used by ranker + hunt)
+#   name            human-readable name
+#   severity_hint   info | low | medium | high | critical
+#   weight          relative importance when scoring/routing (> 0)
+#   always_consider route to any live HTTP asset even without a signal hit
+#   signals:
+#     tech_any      substring match against the asset's technology tags
+#     port_any      exact match against the asset's port
+#     path_any      substring match against the asset's path
+#     scheme_any    exact match against the asset's scheme
+
+techniques:
+  - id: idor
+    name: Insecure Direct Object Reference
+    severity_hint: high
+    weight: 3
+    always_consider: true
+    signals:
+      path_any: [id, user, users, account, order, invoice, uuid, profile, doc]
+
+  - id: ssrf
+    name: Server-Side Request Forgery
+    severity_hint: high
+    weight: 3
+    signals:
+      path_any: [url, redirect, proxy, fetch, webhook, callback, image, uri, dest, load]
+      tech_any: [node, express, flask, django, nginx]
+
+  - id: sqli
+    name: SQL Injection
+    severity_hint: high
+    weight: 3
+    signals:
+      path_any: [id, user, search, query, sort, filter, order, category, page]
+      tech_any: [php, mysql, mariadb, postgres, mssql]
+
+  - id: ssti
+    name: Server-Side Template Injection
+    severity_hint: high
+    weight: 3
+    signals:
+      tech_any: [flask, jinja, django, twig, freemarker, velocity, handlebars, node]
+      path_any: [name, template, preview, render, message]
+
+  - id: xxe
+    name: XML External Entity
+    severity_hint: high
+    weight: 3
+    signals:
+      tech_any: [soap, xml, java, dotnet, iis]
+      path_any: [xml, soap, upload, import, feed, wsdl]
+
+  - id: lfi
+    name: Local File Inclusion / Path Traversal
+    severity_hint: high
+    weight: 3
+    signals:
+      path_any: [file, path, page, include, template, doc, download, view, read]
+
+  - id: xss-reflected
+    name: Reflected Cross-Site Scripting
+    severity_hint: medium
+    weight: 2
+    always_consider: true
+    signals:
+      path_any: [q, search, redirect, return, name, message, query, keyword]
+
+  - id: jwt-auth
+    name: JWT / Authentication Weakness
+    severity_hint: high
+    weight: 2
+    signals:
+      tech_any: [jwt, oauth, keycloak, auth0, okta]
+      path_any: [login, token, oauth, auth, sso, session, refresh]
+
+  - id: cors
+    name: CORS Misconfiguration
+    severity_hint: medium
+    weight: 1
+    always_consider: true
+    signals:
+      tech_any: [api, graphql]
+      path_any: [api, graphql, v1, v2]
+
+  - id: open-redirect
+    name: Open Redirect
+    severity_hint: low
+    weight: 1
+    always_consider: true
+    signals:
+      path_any: [redirect, return, url, next, dest, continue, goto, callback]
+
+  - id: exposed-admin
+    name: Exposed Admin / Management Interface
+    severity_hint: medium
+    weight: 2
+    signals:
+      port_any: [8080, 8443, 8000, 8888, 9000, 9090, 7001, 8161, 15672]
+      tech_any: [jenkins, tomcat, gitlab, grafana, kibana, phpmyadmin, jboss, actuator]
+      path_any: [admin, manager, console, dashboard, actuator, status]

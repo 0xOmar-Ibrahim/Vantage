@@ -13,6 +13,7 @@ from . import __version__
 from .adapters import DnsxAdapter, HttpxAdapter, SubfinderAdapter
 from .core.config import ConfigError, ProgramProfile
 from .core.store import Store
+from .modules.rank import RankEngine
 from .modules.recon import ReconPipeline
 
 
@@ -72,6 +73,27 @@ def _cmd_recon(args: argparse.Namespace) -> int:
     return 0
 
 
+def _cmd_rank(args: argparse.Namespace) -> int:
+    try:
+        profile = ProgramProfile.load(args.profile)
+    except ConfigError as exc:
+        print(f"invalid profile: {exc}", file=sys.stderr)
+        return 1
+    with Store(args.db) as store:
+        rankings = RankEngine().rank_program(store, profile.name)
+    if not rankings:
+        print(f"No assets to rank for {profile.name!r}. Run `vantage recon` first.")
+        return 0
+    top = rankings[: args.top]
+    print(f"Top {len(top)} of {len(rankings)} ranked assets for {profile.name!r}:")
+    for r in top:
+        techs = ", ".join(f"{m.technique_id}({m.score})" for m in r.techniques[:5])
+        print(f"  [{r.surface_score:6.2f}] {r.host}")
+        if techs:
+            print(f"           -> {techs}")
+    return 0
+
+
 def build_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(
         prog="vantage",
@@ -96,6 +118,12 @@ def build_parser() -> argparse.ArgumentParser:
     p_recon.add_argument("profile", help="Path to the program profile YAML.")
     p_recon.add_argument("--db", default="vantage.sqlite", help="SQLite store path.")
     p_recon.set_defaults(func=_cmd_recon)
+
+    p_rank = sub.add_parser("rank", help="Score and route stored assets to techniques.")
+    p_rank.add_argument("profile", help="Path to the program profile YAML.")
+    p_rank.add_argument("--db", default="vantage.sqlite", help="SQLite store path.")
+    p_rank.add_argument("--top", type=int, default=20, help="How many top assets to show.")
+    p_rank.set_defaults(func=_cmd_rank)
 
     return parser
 

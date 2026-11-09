@@ -51,6 +51,16 @@ CREATE TABLE IF NOT EXISTS findings (
     first_seen REAL NOT NULL,
     PRIMARY KEY (program, key)
 );
+
+CREATE TABLE IF NOT EXISTS rankings (
+    program       TEXT NOT NULL,
+    asset_key     TEXT NOT NULL,
+    host          TEXT NOT NULL,
+    surface_score REAL NOT NULL,
+    techniques    TEXT DEFAULT '[]',
+    created_at    REAL NOT NULL,
+    PRIMARY KEY (program, asset_key)
+);
 """
 
 
@@ -150,6 +160,42 @@ class Store:
             "SELECT key FROM findings WHERE program=?", (program,)
         ).fetchall()
         return {r["key"] for r in rows}
+
+    # --- rankings -------------------------------------------------------------
+    def save_ranking(
+        self,
+        program: str,
+        asset_key: str,
+        host: str,
+        surface_score: float,
+        techniques: list[dict],
+        created_at: float,
+    ) -> None:
+        """Insert or replace the ranking for an asset (rankings are recomputed)."""
+        self.conn.execute(
+            "INSERT OR REPLACE INTO rankings"
+            "(program, asset_key, host, surface_score, techniques, created_at) "
+            "VALUES (?,?,?,?,?,?)",
+            (program, asset_key, host, surface_score, json.dumps(techniques), created_at),
+        )
+        self.conn.commit()
+
+    def rankings(self, program: str) -> list[dict]:
+        """Return stored rankings for a program, highest surface score first."""
+        rows = self.conn.execute(
+            "SELECT * FROM rankings WHERE program=? ORDER BY surface_score DESC, host",
+            (program,),
+        ).fetchall()
+        return [
+            {
+                "asset_key": r["asset_key"],
+                "host": r["host"],
+                "surface_score": r["surface_score"],
+                "techniques": json.loads(r["techniques"]),
+                "created_at": r["created_at"],
+            }
+            for r in rows
+        ]
 
     def findings(self, program: str) -> list[Finding]:
         rows = self.conn.execute(
