@@ -103,7 +103,7 @@ vantage/
 | Phase | Deliverable | Status |
 |-------|-------------|--------|
 | **0** | Scaffold + `scope.py` + `gate.py` + SQLite schema + tests | ✅ v0.2.0 |
-| **1** | `recon/` — subfinder → dnsx → httpx, scope-gated, into asset store | ⬜ planned |
+| **1** | `recon/` — subfinder → dnsx → httpx, scope-gated, into asset store | ✅ v0.3.0 |
 | **2** | `rank/` — attack-surface scoring + routing | ⬜ planned |
 | **3** | `knowledge/techniques.yml` + `hunt/` native detectors | ⬜ planned |
 | **4** | `validate/` — 7-Question Gate + reproduction capture | ⬜ planned |
@@ -122,15 +122,28 @@ vantage validate-profile programs/example.yml
 # Check whether a target is in scope before touching it
 vantage scope programs/example.yml https://api.example.com/x
 
+# Check which external recon tools are installed
+vantage doctor
+
+# Run scope-gated recon (subfinder -> dnsx -> httpx) into the asset store
+vantage recon programs/example.yml --db vantage.sqlite
+
 # Run the test suite
 pytest -q
 ```
 
+### External tools
+
+Recon wraps ProjectDiscovery's `subfinder`, `dnsx`, and `httpx`. Each stage
+degrades gracefully if its tool is missing (`vantage doctor` reports what's
+absent), so Vantage runs without them — just with reduced coverage.
+
 ## Status
 
-**Phase 0 complete (v0.2.0).** The safety core is in place and tested: the
-`scope` authorization gate, the 7-Question `gate`, evidence `redaction`, program
-profile loading, and the SQLite `store`. Recon (Phase 1) is next.
+**Phase 1 complete (v0.3.0).** On top of the Phase 0 safety core, recon now runs
+subfinder → dnsx → httpx with scope enforced at every stage, a token-bucket rate
+limiter, graceful degradation, and deduped persistence into the asset store.
+Map & Rank (Phase 2) is next.
 
 ## License
 

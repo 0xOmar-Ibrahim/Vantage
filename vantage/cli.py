@@ -10,7 +10,10 @@ import argparse
 import sys
 
 from . import __version__
+from .adapters import DnsxAdapter, HttpxAdapter, SubfinderAdapter
 from .core.config import ConfigError, ProgramProfile
+from .core.store import Store
+from .modules.recon import ReconPipeline
 
 
 def _cmd_validate_profile(args: argparse.Namespace) -> int:
@@ -38,6 +41,37 @@ def _cmd_scope(args: argparse.Namespace) -> int:
     return 0 if in_scope else 2
 
 
+def _cmd_doctor(args: argparse.Namespace) -> int:
+    adapters = [SubfinderAdapter(), DnsxAdapter(), HttpxAdapter()]
+    print("External tool check:")
+    missing = 0
+    for a in adapters:
+        if a.available:
+            print(f"  [ok]      {a.binary}")
+        else:
+            missing += 1
+            print(f"  [missing] {a.binary}  ->  {a.install_hint}")
+    if missing:
+        print(f"\n{missing} tool(s) missing. Recon will degrade gracefully, "
+              "but installing them is recommended for full coverage.")
+    else:
+        print("\nAll recon tools available.")
+    return 0
+
+
+def _cmd_recon(args: argparse.Namespace) -> int:
+    try:
+        profile = ProgramProfile.load(args.profile)
+    except ConfigError as exc:
+        print(f"invalid profile: {exc}", file=sys.stderr)
+        return 1
+    with Store(args.db) as store:
+        pipeline = ReconPipeline(profile, store)
+        summary = pipeline.run()
+    print(summary.render())
+    return 0
+
+
 def build_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(
         prog="vantage",
@@ -54,6 +88,14 @@ def build_parser() -> argparse.ArgumentParser:
     p_scope.add_argument("profile", help="Path to the program profile YAML.")
     p_scope.add_argument("target", help="A host or URL to check.")
     p_scope.set_defaults(func=_cmd_scope)
+
+    p_doctor = sub.add_parser("doctor", help="Check for required external tools.")
+    p_doctor.set_defaults(func=_cmd_doctor)
+
+    p_recon = sub.add_parser("recon", help="Run scope-gated recon for a program.")
+    p_recon.add_argument("profile", help="Path to the program profile YAML.")
+    p_recon.add_argument("--db", default="vantage.sqlite", help="SQLite store path.")
+    p_recon.set_defaults(func=_cmd_recon)
 
     return parser
 
