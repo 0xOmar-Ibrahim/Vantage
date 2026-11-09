@@ -102,7 +102,7 @@ vantage/
 
 | Phase | Deliverable | Status |
 |-------|-------------|--------|
-| **0** | Scaffold + `scope.py` + `gate.py` + SQLite schema + tests | ⬜ planned |
+| **0** | Scaffold + `scope.py` + `gate.py` + SQLite schema + tests | ✅ v0.2.0 |
 | **1** | `recon/` — subfinder → dnsx → httpx, scope-gated, into asset store | ⬜ planned |
 | **2** | `rank/` — attack-surface scoring + routing | ⬜ planned |
 | **3** | `knowledge/techniques.yml` + `hunt/` native detectors | ⬜ planned |
@@ -111,9 +111,26 @@ vantage/
 
 ---
 
+## Quick start (Phase 0)
+
+```bash
+pip install -e ".[dev]"
+
+# Validate a program profile (rejects profiles with no authorization or scope)
+vantage validate-profile programs/example.yml
+
+# Check whether a target is in scope before touching it
+vantage scope programs/example.yml https://api.example.com/x
+
+# Run the test suite
+pytest -q
+```
+
 ## Status
 
-**Planning / pre-scaffold.** This README documents the agreed design. No code has been written yet; Phase 0 is next.
+**Phase 0 complete (v0.2.0).** The safety core is in place and tested: the
+`scope` authorization gate, the 7-Question `gate`, evidence `redaction`, program
+profile loading, and the SQLite `store`. Recon (Phase 1) is next.
 
 ## License
 

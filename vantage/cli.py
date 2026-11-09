@@ -1,0 +1,71 @@
+"""Vantage CLI — one subcommand per phase (phases land in later versions).
+
+Phase 0 ships `version`, `validate-profile`, and `scope` so the safety core is
+usable and testable from the command line now.
+"""
+
+from __future__ import annotations
+
+import argparse
+import sys
+
+from . import __version__
+from .core.config import ConfigError, ProgramProfile
+
+
+def _cmd_validate_profile(args: argparse.Namespace) -> int:
+    try:
+        profile = ProgramProfile.load(args.profile)
+    except ConfigError as exc:
+        print(f"invalid profile: {exc}", file=sys.stderr)
+        return 1
+    print(f"OK: {profile.name} (platform={profile.platform or 'n/a'})")
+    print(f"  authorization: {profile.authorization}")
+    print(f"  in-scope:      {len(profile.scope.in_scope)} entr(ies)")
+    print(f"  out-of-scope:  {len(profile.scope.out_of_scope)} entr(ies)")
+    print(f"  rate limit:    {profile.rate_limit_rps} rps")
+    return 0
+
+
+def _cmd_scope(args: argparse.Namespace) -> int:
+    try:
+        profile = ProgramProfile.load(args.profile)
+    except ConfigError as exc:
+        print(f"invalid profile: {exc}", file=sys.stderr)
+        return 1
+    in_scope = profile.scope.is_in_scope(args.target)
+    print(f"{'IN SCOPE' if in_scope else 'OUT OF SCOPE'}: {args.target}")
+    return 0 if in_scope else 2
+
+
+def build_parser() -> argparse.ArgumentParser:
+    parser = argparse.ArgumentParser(
+        prog="vantage",
+        description="Scope-enforcing bug bounty orchestrator (authorized use only).",
+    )
+    parser.add_argument("--version", action="version", version=f"vantage {__version__}")
+    sub = parser.add_subparsers(dest="command")
+
+    p_val = sub.add_parser("validate-profile", help="Validate a program profile YAML.")
+    p_val.add_argument("profile", help="Path to the program profile YAML.")
+    p_val.set_defaults(func=_cmd_validate_profile)
+
+    p_scope = sub.add_parser("scope", help="Check whether a target is in scope.")
+    p_scope.add_argument("profile", help="Path to the program profile YAML.")
+    p_scope.add_argument("target", help="A host or URL to check.")
+    p_scope.set_defaults(func=_cmd_scope)
+
+    return parser
+
+
+def main(argv: list[str] | None = None) -> int:
+    parser = build_parser()
+    args = parser.parse_args(argv)
+    if not getattr(args, "func", None):
+        parser.print_help()
+        return 0
+    return args.func(args)
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())
