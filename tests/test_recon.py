@@ -85,30 +85,46 @@ def test_pipeline_scope_filters_and_stores():
     assert summary.in_scope_candidates == 2
 
 
-def test_pipeline_degrades_without_httpx():
+class UnavailableHttpx:
+    available = False
+
+    def probe(self, *a, **k):  # pragma: no cover - should not be called
+        raise AssertionError("should not probe with the external tool when unavailable")
+
+
+class FakeProber:
+    """Stands in for the native HTTP prober."""
+
+    available = True
+
+    def __init__(self, results):
+        self._results = results
+
+    def probe(self, hosts, rate_limit_rps=None, timeout=10):
+        return [r for r in self._results if r.host in set(hosts)]
+
+
+def test_pipeline_uses_native_prober_when_httpx_missing():
     profile = _profile()
-
-    class MissingHttpx:
-        available = False
-
-        def probe(self, *a, **k):  # pragma: no cover - not called
-            raise AssertionError("should not probe when unavailable")
-
     with Store(":memory:") as store:
         pipeline = ReconPipeline(
             profile,
             store,
             subfinder=FakeSubfinder(["api.acme.com"]),
             dnsx=FakeDnsx(),
-            httpx=MissingHttpx(),
+            httpx=UnavailableHttpx(),
+            prober=FakeProber([HttpResult(host="api.acme.com", scheme="https", port=443,
+                                          tech=["nginx"])]),
         )
         summary = pipeline.run()
         assets = store.assets("acme")
 
-    assert "httpx" in summary.skipped_tools
-    # resolved host still recorded as an unprobed asset
+    assert summary.probe_source == "native-http"
+    # the host was actually probed natively and stored as a live asset
     assert {a.host for a in assets} == {"api.acme.com"}
-    assert assets[0].source == "dnsx"
+    assert assets[0].source == "native-http"
+    assert assets[0].scheme == "https"
+    assert assets[0].tags == ["nginx"]
 
 
 def test_pipeline_dedups_across_runs():

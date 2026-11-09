@@ -1,0 +1,26 @@
+# 1win — HackerOne program (authorized). Edit scope to match the program's
+# official in-scope list before running.
+name: 1win
+platform: hackerone
+authorization: "HackerOne program (1win) — forum.1win.io authorized for testing"
+
+scope:
+  in_scope:
+    - "*.1win.io"
+    - "1win.io"
+    - "forum.1win.io"   # explicit hosts are always probed, even if crt.sh is flaky
+  out_of_scope: []
+
+accepted_impacts:
+  - "remote code execution"
+  - "sql injection"
+  - "server-side request forgery"
+  - "idor"
+  - "stored xss"
+  - "reflected xss"
+  - "authentication bypass"
+  - "open redirect"
+  - "cors misconfiguration"
+  - "exposed admin interface"
+
+rate_limit_rps: 3.0

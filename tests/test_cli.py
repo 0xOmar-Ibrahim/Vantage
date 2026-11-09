@@ -92,7 +92,9 @@ def test_doctor_runs(capsys):
 
 
 def test_recon_runs_with_tools_absent(tmp_path, capsys):
-    p = _write_profile(tmp_path / "acme.yml")
+    # loopback scope: no crt.sh enumeration (IPs aren't enumerated) and the
+    # native prober fails fast against a closed local port — stays offline.
+    p = _write_localhost_profile(tmp_path / "local.yml")
     db = str(tmp_path / "db.sqlite")
     assert main(["recon", p, "--db", db]) == 0
     out = capsys.readouterr().out
@@ -140,10 +142,20 @@ def test_validate_runs(tmp_path, capsys):
     assert "validated:   1" in out
 
 
+def _write_localhost_profile(path):
+    # scope is a single loopback IP: no subdomain enumeration (crt.sh is skipped
+    # for IPs) and the native prober fails fast against a closed local port, so
+    # the full pipeline runs end to end with no external network.
+    path.write_text(
+        "name: local\nauthorization: self-test\n"
+        "scope:\n  in_scope:\n    - '127.0.0.1'\n",
+        encoding="utf-8",
+    )
+    return str(path)
+
+
 def test_run_full_pipeline_cli(tmp_path, capsys):
-    # no external tools + nothing in scope reachable -> pipeline completes cleanly,
-    # progress on stderr, empty report on stdout.
-    p = _write_profile(tmp_path / "acme.yml")
+    p = _write_localhost_profile(tmp_path / "local.yml")
     db = str(tmp_path / "db.sqlite")
     assert main(["run", p, "--db", db]) == 0
     captured = capsys.readouterr()
@@ -152,7 +164,7 @@ def test_run_full_pipeline_cli(tmp_path, capsys):
 
 
 def test_run_no_report_cli(tmp_path, capsys):
-    p = _write_profile(tmp_path / "acme.yml")
+    p = _write_localhost_profile(tmp_path / "local.yml")
     db = str(tmp_path / "db.sqlite")
     assert main(["run", p, "--db", db, "--no-report"]) == 0
     captured = capsys.readouterr()

@@ -1,8 +1,15 @@
-"""The recon pipeline: subfinder -> dnsx -> httpx, scope-gated throughout.
+"""The recon pipeline: enumerate -> resolve -> probe, scope-gated throughout.
 
-Every host is checked against the program Scope before it is resolved or probed,
-and again before an Asset is persisted (defense in depth). Each stage degrades
-gracefully when its tool is missing, and the summary records what was skipped.
+Each stage prefers its external ProjectDiscovery tool (subfinder / dnsx / httpx)
+when installed, and otherwise falls back to a native, dependency-free source:
+
+  enumerate : subfinder   -> crt.sh (certificate transparency)
+  resolve   : dnsx        -> socket.getaddrinfo
+  probe     : httpx       -> UrllibClient-based prober
+
+So recon produces real, live assets even with no external tools installed. Every
+host is scope-checked before it is resolved or probed, and again before an Asset
+is persisted (defense in depth). Candidates are capped to keep a run bounded.
 """
 
 from __future__ import annotations
@@ -12,10 +19,13 @@ from dataclasses import dataclass, field
 from ipaddress import ip_address, ip_network
 
 from ...adapters import DnsxAdapter, HttpxAdapter, SubfinderAdapter
+from ...adapters.native import CrtShSource, NativeHttpProber, NativeResolver
 from ...core.config import ProgramProfile
 from ...core.models import Asset, Phase, Run
 from ...core.scope import Scope, extract_host
 from ...core.store import Store
+
+DEFAULT_MAX_CANDIDATES = 500
 
 
 @dataclass
@@ -27,21 +37,22 @@ class ReconSummary:
     resolved: int = 0
     live: int = 0
     new_assets: int = 0
-    skipped_tools: list[str] = field(default_factory=list)
+    enum_source: str = ""
+    resolve_source: str = ""
+    probe_source: str = ""
 
     def render(self) -> str:
-        lines = [
-            f"Recon summary for {self.program!r}:",
-            f"  seeds:             {len(self.seeds)}",
-            f"  enumerated hosts:  {self.enumerated}",
-            f"  in-scope candidates: {self.in_scope_candidates}",
-            f"  resolved:          {self.resolved}",
-            f"  live (HTTP):       {self.live}",
-            f"  new assets stored: {self.new_assets}",
-        ]
-        if self.skipped_tools:
-            lines.append(f"  skipped (not installed): {', '.join(self.skipped_tools)}")
-        return "\n".join(lines)
+        return "\n".join(
+            [
+                f"Recon summary for {self.program!r}:",
+                f"  seeds:               {len(self.seeds)}",
+                f"  enumerated hosts:    {self.enumerated}  (via {self.enum_source})",
+                f"  in-scope candidates: {self.in_scope_candidates}",
+                f"  resolved:            {self.resolved}  (via {self.resolve_source})",
+                f"  live (HTTP):         {self.live}  (via {self.probe_source})",
+                f"  new assets stored:   {self.new_assets}",
+            ]
+        )
 
 
 def _is_ip_or_cidr(entry: str) -> bool:
@@ -80,7 +91,6 @@ def seeds_from_scope(scope: Scope) -> list[str]:
                 seeds.append(base)
         else:
             seeds.append(e)
-    # de-dup, preserve order
     out: list[str] = []
     seen: set[str] = set()
     for s in seeds:
@@ -91,7 +101,7 @@ def seeds_from_scope(scope: Scope) -> list[str]:
 
 
 class ReconPipeline:
-    """Orchestrates recon for one program. Adapters are injectable for testing."""
+    """Orchestrates recon for one program. Every source is injectable for testing."""
 
     def __init__(
         self,
@@ -100,12 +110,22 @@ class ReconPipeline:
         subfinder: SubfinderAdapter | None = None,
         dnsx: DnsxAdapter | None = None,
         httpx: HttpxAdapter | None = None,
+        crtsh: CrtShSource | None = None,
+        resolver: NativeResolver | None = None,
+        prober: NativeHttpProber | None = None,
+        max_candidates: int = DEFAULT_MAX_CANDIDATES,
     ) -> None:
         self.profile = profile
         self.store = store
+        # external tools (preferred when available)
         self.subfinder = subfinder or SubfinderAdapter()
         self.dnsx = dnsx or DnsxAdapter()
         self.httpx = httpx or HttpxAdapter()
+        # native fallbacks (always available)
+        self.crtsh = crtsh or CrtShSource()
+        self.resolver = resolver or NativeResolver()
+        self.prober = prober or NativeHttpProber()
+        self.max_candidates = max_candidates
 
     def run(self) -> ReconSummary:
         scope = self.profile.scope
@@ -122,57 +142,58 @@ class ReconPipeline:
         seeds = seeds_from_scope(scope)
         summary.seeds = seeds
 
-        # 1) Enumerate. Always include the seeds themselves as candidates.
+        # 1) Enumerate (subfinder, else crt.sh). Seeds are always candidates.
         candidates: set[str] = set(seeds)
+        domain_seeds = [s for s in seeds if not _is_ip_or_cidr(s)]
         if self.subfinder.available:
-            for seed in seeds:
-                if _is_ip_or_cidr(seed):
-                    continue
+            summary.enum_source = "subfinder"
+            for seed in domain_seeds:
                 candidates.update(self.subfinder.enumerate(seed))
         else:
-            summary.skipped_tools.append("subfinder")
+            summary.enum_source = "crt.sh (native)"
+            for seed in domain_seeds:
+                candidates.update(self.crtsh.enumerate(seed))
         summary.enumerated = len(candidates)
 
         # 2) Scope gate — the hard filter. Nothing past here is out of scope.
         in_scope = sorted(h for h in candidates if scope.is_in_scope(h))
+        in_scope = in_scope[: self.max_candidates]
         summary.in_scope_candidates = len(in_scope)
 
-        # 3) Resolve (dnsx). Unavailable -> pass through (resolution skipped).
+        # 3) Resolve (dnsx, else native DNS).
         if self.dnsx.available:
+            summary.resolve_source = "dnsx"
             resolved = self.dnsx.resolve(in_scope)
         else:
-            summary.skipped_tools.append("dnsx")
-            resolved = in_scope
+            summary.resolve_source = "native-dns"
+            resolved = self.resolver.resolve(in_scope)
         resolved = [h for h in resolved if scope.is_in_scope(h)]  # re-gate
         summary.resolved = len(resolved)
 
-        # 4) Probe (httpx) and persist live endpoints as assets.
+        # 4) Probe (httpx, else native HTTP prober) and persist live assets.
         if self.httpx.available:
+            summary.probe_source = "httpx"
             results = self.httpx.probe(resolved, rate_limit_rps=self.profile.rate_limit_rps)
-            summary.live = len(results)
-            for r in results:
-                host = extract_host(r.host) or r.host
-                if not scope.is_in_scope(host):  # final defense-in-depth gate
-                    continue
-                asset = Asset(
-                    program=self.profile.name,
-                    host=host,
-                    port=r.port,
-                    scheme=r.scheme or None,
-                    path="",
-                    source="httpx",
-                    tags=r.tech,
-                )
-                if self.store.upsert_asset(asset):
-                    summary.new_assets += 1
         else:
-            summary.skipped_tools.append("httpx")
-            # No prober: persist resolved hosts as unprobed assets so the surface
-            # is still recorded for later phases.
-            for host in resolved:
-                asset = Asset(program=self.profile.name, host=host, source="dnsx")
-                if self.store.upsert_asset(asset):
-                    summary.new_assets += 1
+            summary.probe_source = "native-http"
+            results = self.prober.probe(resolved, rate_limit_rps=self.profile.rate_limit_rps)
+        summary.live = len(results)
+
+        for r in results:
+            host = extract_host(r.host) or r.host
+            if not scope.is_in_scope(host):  # final defense-in-depth gate
+                continue
+            asset = Asset(
+                program=self.profile.name,
+                host=host,
+                port=r.port,
+                scheme=r.scheme or None,
+                path="",
+                source=summary.probe_source,
+                tags=r.tech,
+            )
+            if self.store.upsert_asset(asset):
+                summary.new_assets += 1
 
         self.store.finish_run(run_id, finished_at=time.time())
         return summary

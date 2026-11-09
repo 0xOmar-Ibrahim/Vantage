@@ -74,7 +74,7 @@ vantage/
 │       ├── techniques.yml  #  vuln classes, signals, routing weights
 │       ├── models.py       #  Technique / Signals data models
 │       └── loader.py       #  validated YAML loader
-├── adapters/           # wrappers for OSS CLIs (subfinder, dnsx, httpx, naabu, nuclei)
+├── adapters/           # OSS CLI wrappers + native fallbacks (crt.sh, DNS, HTTP)
 ├── reports/            # CVSS scoring + Markdown/JSON renderers + cross-run diff
 ├── orchestrator.py     # `vantage run` — chains all five phases over one store
 └── cli.py              # vantage run|recon|rank|hunt|validate|report <program>
@@ -164,11 +164,22 @@ input, permissive CORS, open redirects, exposed management paths — each of whi
 must still clear the 7-Question Gate in the validate phase before it can be
 reported.
 
-### External tools
+### External tools (optional)
 
-Recon wraps ProjectDiscovery's `subfinder`, `dnsx`, and `httpx`. Each stage
-degrades gracefully if its tool is missing (`vantage doctor` reports what's
-absent), so Vantage runs without them — just with reduced coverage.
+Recon prefers ProjectDiscovery's `subfinder`, `dnsx`, and `httpx` when installed
+(`vantage doctor` reports what's present). When they are **not** installed,
+Vantage falls back to native, dependency-free sources so recon still produces
+real, live assets:
+
+| Stage | External tool | Native fallback |
+|-------|---------------|-----------------|
+| enumerate | `subfinder` | **crt.sh** (certificate transparency) |
+| resolve | `dnsx` | `socket.getaddrinfo` |
+| probe | `httpx` | `UrllibClient` prober (status, title, tech fingerprint) |
+
+Installing the external tools improves subdomain coverage and speed, but is no
+longer required to get results. Tip: list specific authorized hosts explicitly
+in a profile's `in_scope` — they are always probed, even if crt.sh is rate-limited.
 
 ## Status
 
@@ -184,6 +195,11 @@ concurrency), with a clean `ruff` lint.
 **`vantage run` (v0.8.0)** chains all five phases over one store in a single
 command, so a whole engagement runs end to end: `vantage run programs/example.yml`.
 Progress is written to stderr and the final report to stdout.
+
+**Native recon fallbacks (v0.9.0)** mean recon works with **zero external tools
+installed** — subdomains via crt.sh, resolution via the standard library, and
+HTTP probing (with tech fingerprinting) via Vantage's own client. Currently
+**225 tests** passing, clean `ruff`.
 
 ## License
 

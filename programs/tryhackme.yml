@@ -1,0 +1,28 @@
+# Example Vantage program profile.
+# Copy this to programs/<name>.yml and edit. A profile with no authorization
+# handle or no in-scope entries is rejected: Vantage will not run without
+# recorded authorization for an engagement you are permitted to test.
+
+name: example-program
+platform: hackerone            # hackerone | bugcrowd | private | ...
+authorization: "https://hackerone.com/example (public program, invites testing)"
+
+scope:
+  in_scope:
+    - "forum.1win.io"          
+  out_of_scope:
+    
+
+accepted_impacts:
+  - "remote code execution"
+  - "sql injection"
+  - "server-side request forgery"
+  - "idor"
+  - "stored xss"
+  - "reflected xss"
+  - "authentication bypass"
+  - "open redirect"
+  - "cors misconfiguration"
+  - "exposed admin interface"
+
+rate_limit_rps: 5.0

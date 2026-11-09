@@ -36,6 +36,7 @@ def run_pipeline(
     *,
     client: HttpClient | None = None,
     rate_limiter: RateLimiter | None = None,
+    recon: ReconPipeline | None = None,
     max_assets: int = 25,
     timeout: int = 10,
     report_fmt: str = "md",
@@ -46,10 +47,11 @@ def run_pipeline(
     """Run all phases in order against `store`, returning each phase's result."""
     client = client or UrllibClient()
     rate_limiter = rate_limiter or RateLimiter(profile.rate_limit_rps)
+    recon = recon or ReconPipeline(profile, store)
 
     echo(f"[1/5] Recon — {profile.name} (scope-gated)")
-    recon = ReconPipeline(profile, store).run()
-    echo(recon.render())
+    recon_result = recon.run()
+    echo(recon_result.render())
 
     echo("\n[2/5] Map & Rank")
     rankings = RankEngine().rank_program(store, profile.name)
@@ -81,7 +83,7 @@ def run_pipeline(
         echo("\n[5/5] Report — skipped")
 
     return RunResult(
-        recon=recon,
+        recon=recon_result,
         ranked_assets=len(rankings),
         hunt=hunt,
         validate=validation,
