@@ -19,6 +19,7 @@ from .modules.hunt import HuntEngine
 from .modules.rank import RankEngine
 from .modules.recon import ReconPipeline
 from .modules.validate import ValidateEngine
+from .reports import ReportEngine
 
 
 def _cmd_validate_profile(args: argparse.Namespace) -> int:
@@ -135,6 +136,26 @@ def _cmd_validate(args: argparse.Namespace) -> int:
     return 0
 
 
+def _cmd_report(args: argparse.Namespace) -> int:
+    try:
+        profile = ProgramProfile.load(args.profile)
+    except ConfigError as exc:
+        print(f"invalid profile: {exc}", file=sys.stderr)
+        return 1
+    with Store(args.db) as store:
+        result = ReportEngine(profile).generate(store, fmt=args.format, record=args.record)
+    if args.out:
+        with open(args.out, "w", encoding="utf-8") as fh:
+            fh.write(result.content)
+        print(
+            f"Wrote {result.total} validated finding(s) ({result.new} new) to {args.out}",
+            file=sys.stderr,
+        )
+    else:
+        print(result.content)
+    return 0
+
+
 def build_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(
         prog="vantage",
@@ -181,6 +202,17 @@ def build_parser() -> argparse.ArgumentParser:
     p_val.add_argument("profile", help="Path to the program profile YAML.")
     p_val.add_argument("--db", default="vantage.sqlite", help="SQLite store path.")
     p_val.set_defaults(func=_cmd_validate)
+
+    p_rep = sub.add_parser("report", help="Render validated findings as a report.")
+    p_rep.add_argument("profile", help="Path to the program profile YAML.")
+    p_rep.add_argument("--db", default="vantage.sqlite", help="SQLite store path.")
+    p_rep.add_argument("--format", choices=["md", "json"], default="md", help="Output format.")
+    p_rep.add_argument("--out", help="Write to this file instead of stdout.")
+    p_rep.add_argument(
+        "--record", action="store_true",
+        help="Mark reported findings so later runs can show what's new.",
+    )
+    p_rep.set_defaults(func=_cmd_report)
 
     return parser
 

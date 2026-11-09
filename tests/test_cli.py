@@ -120,6 +120,31 @@ def test_validate_runs(tmp_path, capsys):
     assert "validated:   1" in out
 
 
+def test_report_stdout_and_file(tmp_path, capsys):
+    from vantage.core.models import Finding, Severity
+    from vantage.core.store import Store
+
+    p = _write_profile(tmp_path / "acme.yml")
+    db = str(tmp_path / "db.sqlite")
+    with Store(db) as store:
+        store.upsert_finding(
+            Finding(program="acme", title="IDOR on /users", vuln_class="idor",
+                    host="api.acme.com", severity=Severity.HIGH, impact="idor",
+                    evidence="GET /users/2", repro_steps=["x"], validated=True)
+        )
+    # stdout markdown
+    assert main(["report", p, "--db", db]) == 0
+    assert "Vantage Report" in capsys.readouterr().out
+    # json to file
+    out = str(tmp_path / "r.json")
+    assert main(["report", p, "--db", db, "--format", "json", "--out", out]) == 0
+    assert "Wrote 1 validated" in capsys.readouterr().err
+    import json
+    with open(out, encoding="utf-8") as fh:
+        doc = json.load(fh)
+    assert doc["total"] == 1
+
+
 def test_recon_bad_profile(tmp_path, capsys):
     bad = tmp_path / "bad.yml"
     bad.write_text("name: x\n", encoding="utf-8")

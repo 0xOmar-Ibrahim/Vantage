@@ -62,6 +62,13 @@ CREATE TABLE IF NOT EXISTS rankings (
     created_at    REAL NOT NULL,
     PRIMARY KEY (program, asset_key)
 );
+
+CREATE TABLE IF NOT EXISTS reported (
+    program           TEXT NOT NULL,
+    finding_key       TEXT NOT NULL,
+    first_reported_at REAL NOT NULL,
+    PRIMARY KEY (program, finding_key)
+);
 """
 
 
@@ -205,6 +212,23 @@ class Store:
             }
             for r in rows
         ]
+
+    # --- reported (cross-run diff bookkeeping) --------------------------------
+    def reported_keys(self, program: str) -> set[str]:
+        """Finding keys that have already been included in a recorded report."""
+        rows = self.conn.execute(
+            "SELECT finding_key FROM reported WHERE program=?", (program,)
+        ).fetchall()
+        return {r["finding_key"] for r in rows}
+
+    def record_reported(self, program: str, keys: set[str], at: float) -> None:
+        """Mark finding keys as reported (idempotent; keeps the first timestamp)."""
+        self.conn.executemany(
+            "INSERT OR IGNORE INTO reported(program, finding_key, first_reported_at) "
+            "VALUES (?,?,?)",
+            [(program, k, at) for k in keys],
+        )
+        self.conn.commit()
 
     def findings(self, program: str) -> list[Finding]:
         rows = self.conn.execute(

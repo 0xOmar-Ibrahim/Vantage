@@ -75,7 +75,7 @@ vantage/
 │       ├── models.py       #  Technique / Signals data models
 │       └── loader.py       #  validated YAML loader
 ├── adapters/           # wrappers for OSS CLIs (subfinder, dnsx, httpx, naabu, nuclei)
-├── reports/            # evidence hygiene + md/html/json exporters + templates
+├── reports/            # CVSS scoring + Markdown/JSON renderers + cross-run diff
 └── cli.py              # vantage recon|rank|hunt|validate|report <program>
 ```
 
@@ -108,7 +108,7 @@ vantage/
 | **2** | `rank/` — attack-surface scoring + technique routing | ✅ v0.4.0 |
 | **3** | `knowledge/techniques.yml` + `hunt/` native detectors | ✅ v0.5.0 |
 | **4** | `validate/` — 7-Question Gate + reproduction capture | ✅ v0.6.0 |
-| **5** | `reports/` — evidence hygiene, CVSS, templates, cross-run diffs | ⬜ planned |
+| **5** | `reports/` — evidence hygiene, CVSS, templates, cross-run diffs | ✅ v0.7.0 |
 
 ---
 
@@ -138,6 +138,10 @@ vantage hunt programs/example.yml --db vantage.sqlite --max-assets 25
 # Gate every candidate finding; passers are marked validated, the rest explained
 vantage validate programs/example.yml --db vantage.sqlite
 
+# Report the validated findings (Markdown or JSON; --record tracks what's new)
+vantage report programs/example.yml --db vantage.sqlite --format md --record
+vantage report programs/example.yml --db vantage.sqlite --format json --out report.json
+
 # Run the test suite
 pytest -q
 ```
@@ -160,15 +164,14 @@ absent), so Vantage runs without them — just with reduced coverage.
 
 ## Status
 
-**Phase 4 complete (v0.6.0).** The validate phase now runs every candidate
-finding through the 7-Question Gate (scope, accepted impact, reproducibility,
-evidence hygiene, severity, dedup). Passers are marked `validated=True` and
-become eligible for reporting; blocked candidates are returned with the exact
-questions they failed, so the gap is actionable. The `recon → rank → hunt →
-validate` chain is now complete end to end. Reporting (Phase 5) is next.
-Currently **192 tests** passing (including live tests against a real local HTTP
-server, full-pipeline integration, and rate-limiter thread-safety), with a clean
-`ruff` lint.
+**All five phases complete (v0.7.0).** The full `recon → rank → hunt → validate
+→ report` methodology is implemented end to end. The report phase renders the
+validated findings as Markdown or JSON with CVSS-aligned scores, redacted
+evidence, numbered reproduction steps, and cross-run diffing (new findings are
+flagged and, with `--record`, tracked so later reports show only what changed).
+Only findings that passed the 7-Question Gate are ever reported. Currently **205
+tests** passing (unit, CLI, live HTTP server, full-pipeline integration,
+concurrency), with a clean `ruff` lint.
 
 ## License
 
