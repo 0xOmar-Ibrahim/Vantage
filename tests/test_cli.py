@@ -102,6 +102,24 @@ def test_rank_with_assets(tmp_path, capsys):
     assert "admin.acme.com" in out
 
 
+def test_validate_runs(tmp_path, capsys):
+    from vantage.core.models import Finding, Severity
+    from vantage.core.store import Store
+
+    p = _write_profile(tmp_path / "acme.yml")  # accepted_impacts includes "idor"
+    db = str(tmp_path / "db.sqlite")
+    with Store(db) as store:
+        store.upsert_finding(
+            Finding(program="acme", title="IDOR on /users", vuln_class="idor",
+                    host="api.acme.com", severity=Severity.HIGH, impact="idor",
+                    evidence="GET /users/2 returns another user", repro_steps=["x"])
+        )
+    assert main(["validate", p, "--db", db]) == 0
+    out = capsys.readouterr().out
+    assert "Validation summary" in out
+    assert "validated:   1" in out
+
+
 def test_recon_bad_profile(tmp_path, capsys):
     bad = tmp_path / "bad.yml"
     bad.write_text("name: x\n", encoding="utf-8")

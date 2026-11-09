@@ -18,6 +18,7 @@ from .core.store import Store
 from .modules.hunt import HuntEngine
 from .modules.rank import RankEngine
 from .modules.recon import ReconPipeline
+from .modules.validate import ValidateEngine
 
 
 def _cmd_validate_profile(args: argparse.Namespace) -> int:
@@ -122,6 +123,18 @@ def _cmd_hunt(args: argparse.Namespace) -> int:
     return 0
 
 
+def _cmd_validate(args: argparse.Namespace) -> int:
+    try:
+        profile = ProgramProfile.load(args.profile)
+    except ConfigError as exc:
+        print(f"invalid profile: {exc}", file=sys.stderr)
+        return 1
+    with Store(args.db) as store:
+        summary = ValidateEngine(profile).run(store)
+    print(summary.render())
+    return 0
+
+
 def build_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(
         prog="vantage",
@@ -161,6 +174,13 @@ def build_parser() -> argparse.ArgumentParser:
     p_hunt.add_argument("--max-assets", type=int, default=25, help="Max assets to hunt.")
     p_hunt.add_argument("--timeout", type=int, default=10, help="Per-request timeout (s).")
     p_hunt.set_defaults(func=_cmd_hunt)
+
+    p_val = sub.add_parser(
+        "validate", help="Run candidate findings through the 7-Question Gate."
+    )
+    p_val.add_argument("profile", help="Path to the program profile YAML.")
+    p_val.add_argument("--db", default="vantage.sqlite", help="SQLite store path.")
+    p_val.set_defaults(func=_cmd_validate)
 
     return parser
 

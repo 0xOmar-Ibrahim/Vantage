@@ -53,6 +53,18 @@ def test_finding_validated_flag_persists():
         assert store.findings("p")[0].validated is True
 
 
+def test_mark_finding_validated():
+    with Store(":memory:") as store:
+        f = Finding(program="p", title="t", vuln_class="ssrf", host="h",
+                    severity=Severity.HIGH)
+        store.upsert_finding(f)
+        assert store.findings("p")[0].validated is False
+        store.mark_finding_validated("p", f.key, True)
+        assert store.findings("p")[0].validated is True
+        store.mark_finding_validated("p", f.key, False)
+        assert store.findings("p")[0].validated is False
+
+
 def test_run_finish_updates_row():
     with Store(":memory:") as store:
         rid = store.start_run(Run(program="p", phase=Phase.RECON, authorization="a"))

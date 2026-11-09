@@ -107,7 +107,7 @@ vantage/
 | **1** | `recon/` — subfinder → dnsx → httpx, scope-gated, into asset store | ✅ v0.3.0 |
 | **2** | `rank/` — attack-surface scoring + technique routing | ✅ v0.4.0 |
 | **3** | `knowledge/techniques.yml` + `hunt/` native detectors | ✅ v0.5.0 |
-| **4** | `validate/` — 7-Question Gate + reproduction capture | ⬜ planned |
+| **4** | `validate/` — 7-Question Gate + reproduction capture | ✅ v0.6.0 |
 | **5** | `reports/` — evidence hygiene, CVSS, templates, cross-run diffs | ⬜ planned |
 
 ---
@@ -135,6 +135,9 @@ vantage rank programs/example.yml --db vantage.sqlite --top 20
 # Hunt the top-ranked assets with safe, detection-only detectors
 vantage hunt programs/example.yml --db vantage.sqlite --max-assets 25
 
+# Gate every candidate finding; passers are marked validated, the rest explained
+vantage validate programs/example.yml --db vantage.sqlite
+
 # Run the test suite
 pytest -q
 ```
@@ -157,12 +160,13 @@ absent), so Vantage runs without them — just with reduced coverage.
 
 ## Status
 
-**Phase 3 complete (v0.5.0).** The hunt phase now runs native, detection-only
-detectors (open redirect, CORS, exposed admin, reflected input) against the
-top-ranked assets, routed by `knowledge/techniques.yml`. Every request is
-scope-gated and rate-limited through a single choke point; findings are stored
-as candidates with evidence auto-redacted, awaiting the 7-Question Gate. Validate
-(Phase 4) is next. Currently **167 tests** passing.
+**Phase 4 complete (v0.6.0).** The validate phase now runs every candidate
+finding through the 7-Question Gate (scope, accepted impact, reproducibility,
+evidence hygiene, severity, dedup). Passers are marked `validated=True` and
+become eligible for reporting; blocked candidates are returned with the exact
+questions they failed, so the gap is actionable. The `recon → rank → hunt →
+validate` chain is now complete end to end. Reporting (Phase 5) is next.
+Currently **179 tests** passing.
 
 ## License
 

@@ -154,6 +154,14 @@ class Store:
         self.conn.commit()
         return True
 
+    def mark_finding_validated(self, program: str, key: str, validated: bool = True) -> None:
+        """Set the validated flag on a stored finding."""
+        self.conn.execute(
+            "UPDATE findings SET validated=? WHERE program=? AND key=?",
+            (int(validated), program, key),
+        )
+        self.conn.commit()
+
     def accepted_finding_keys(self, program: str) -> set[str]:
         """Keys of findings already recorded for a program (for Gate Q7 dedup)."""
         rows = self.conn.execute(

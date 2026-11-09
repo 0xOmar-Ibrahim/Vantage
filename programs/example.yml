@@ -22,6 +22,10 @@ accepted_impacts:
   - "server-side request forgery"
   - "idor"
   - "stored xss"
+  - "reflected xss"
   - "authentication bypass"
+  - "open redirect"
+  - "cors misconfiguration"
+  - "exposed admin interface"
 
 rate_limit_rps: 5.0
