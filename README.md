@@ -106,7 +106,7 @@ vantage/
 | **0** | Scaffold + `scope.py` + `gate.py` + SQLite schema + tests | ✅ v0.2.0 |
 | **1** | `recon/` — subfinder → dnsx → httpx, scope-gated, into asset store | ✅ v0.3.0 |
 | **2** | `rank/` — attack-surface scoring + technique routing | ✅ v0.4.0 |
-| **3** | `knowledge/techniques.yml` + `hunt/` native detectors | ⬜ planned |
+| **3** | `knowledge/techniques.yml` + `hunt/` native detectors | ✅ v0.5.0 |
 | **4** | `validate/` — 7-Question Gate + reproduction capture | ⬜ planned |
 | **5** | `reports/` — evidence hygiene, CVSS, templates, cross-run diffs | ⬜ planned |
 
@@ -132,9 +132,22 @@ vantage recon programs/example.yml --db vantage.sqlite
 # Score the discovered assets and route each to relevant techniques
 vantage rank programs/example.yml --db vantage.sqlite --top 20
 
+# Hunt the top-ranked assets with safe, detection-only detectors
+vantage hunt programs/example.yml --db vantage.sqlite --max-assets 25
+
 # Run the test suite
 pytest -q
 ```
+
+### Hunt safety
+
+The hunt phase sends **active but non-destructive** requests: GET-only, benign
+non-resolving canaries, no exploitation. Every request is funneled through one
+choke point (`HuntContext.fetch`) that enforces scope and the per-program rate
+limit. Detectors produce **candidates** (not validated findings) — reflected
+input, permissive CORS, open redirects, exposed management paths — each of which
+must still clear the 7-Question Gate in the validate phase before it can be
+reported.
 
 ### External tools
 
@@ -144,12 +157,12 @@ absent), so Vantage runs without them — just with reduced coverage.
 
 ## Status
 
-**Phase 2 complete (v0.4.0).** On top of recon, the ranking engine now scores
-each asset's attack surface and routes it to the relevant vulnerability classes
-using Vantage's native `knowledge/techniques.yml`. Rankings are persisted and
-sorted so the hunt phase can work the highest-value assets first. The `knowledge`
-base is Vantage's own data — no external plugins. Native hunt detectors (Phase 3)
-are next. Currently **149 tests** passing.
+**Phase 3 complete (v0.5.0).** The hunt phase now runs native, detection-only
+detectors (open redirect, CORS, exposed admin, reflected input) against the
+top-ranked assets, routed by `knowledge/techniques.yml`. Every request is
+scope-gated and rate-limited through a single choke point; findings are stored
+as candidates with evidence auto-redacted, awaiting the 7-Question Gate. Validate
+(Phase 4) is next. Currently **167 tests** passing.
 
 ## License
 

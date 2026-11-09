@@ -12,7 +12,10 @@ import sys
 from . import __version__
 from .adapters import DnsxAdapter, HttpxAdapter, SubfinderAdapter
 from .core.config import ConfigError, ProgramProfile
+from .adapters.http import UrllibClient
+from .core.engine import RateLimiter
 from .core.store import Store
+from .modules.hunt import HuntEngine
 from .modules.rank import RankEngine
 from .modules.recon import ReconPipeline
 
@@ -94,6 +97,31 @@ def _cmd_rank(args: argparse.Namespace) -> int:
     return 0
 
 
+def _cmd_hunt(args: argparse.Namespace) -> int:
+    try:
+        profile = ProgramProfile.load(args.profile)
+    except ConfigError as exc:
+        print(f"invalid profile: {exc}", file=sys.stderr)
+        return 1
+    print(
+        f"Hunting {profile.name!r} (authorization: {profile.authorization}) — "
+        f"in-scope, rate-limited, detection-only.",
+    )
+    with Store(args.db) as store:
+        summary = HuntEngine().run(
+            store=store,
+            program=profile.name,
+            scope=profile.scope,
+            client=UrllibClient(),
+            authorization=profile.authorization,
+            rate_limiter=RateLimiter(profile.rate_limit_rps),
+            max_assets=args.max_assets,
+            timeout=args.timeout,
+        )
+    print(summary.render())
+    return 0
+
+
 def build_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(
         prog="vantage",
@@ -124,6 +152,15 @@ def build_parser() -> argparse.ArgumentParser:
     p_rank.add_argument("--db", default="vantage.sqlite", help="SQLite store path.")
     p_rank.add_argument("--top", type=int, default=20, help="How many top assets to show.")
     p_rank.set_defaults(func=_cmd_rank)
+
+    p_hunt = sub.add_parser(
+        "hunt", help="Run safe, detection-only detectors against top-ranked assets."
+    )
+    p_hunt.add_argument("profile", help="Path to the program profile YAML.")
+    p_hunt.add_argument("--db", default="vantage.sqlite", help="SQLite store path.")
+    p_hunt.add_argument("--max-assets", type=int, default=25, help="Max assets to hunt.")
+    p_hunt.add_argument("--timeout", type=int, default=10, help="Per-request timeout (s).")
+    p_hunt.set_defaults(func=_cmd_hunt)
 
     return parser
 
