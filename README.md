@@ -1,0 +1,120 @@
+# Vantage
+
+**A standalone, scope-enforcing bug bounty orchestrator for authorized security testing.**
+
+Vantage runs a disciplined, repeatable hunting methodology — `recon → map & rank → hunt → validate → report` — over targets you **own or are explicitly authorized to test**. It wraps maintained open-source recon/scan engines, persists state across runs, deduplicates findings, and gates every report behind a scope check, a pre-submission checklist, and evidence hygiene.
+
+> ⚠️ **Authorized use only.** Vantage is for programs that invite testing and for assets you own or have written permission to assess. Scope is enforced in code: nothing is probed unless it is on an explicit in-scope allowlist. Using it against systems you are not authorized to test is prohibited.
+
+---
+
+## Why Vantage
+
+Vantage is **self-contained**. It does not load external plugins or skill bundles at runtime. Its hunting methodology was distilled by studying established bug-bounty references (methodology guides, disclosed-report technique patterns, pre-submission gates) and then **re-implemented natively** as Vantage's own modules and knowledge data files. The references are a textbook, not a dependency — Vantage ships and runs on its own.
+
+What you get:
+
+- **Scope enforced in code** — a hard authorization gate every target must pass before any probe fires.
+- **A 5-phase, non-linear workflow** — findings loop back into recon; validation can send work back to hunt.
+- **Native vulnerability knowledge** — detection logic and severity mapping live in Vantage's own `knowledge/` data files.
+- **A 7-Question Gate** — no finding reaches a report until it passes a pre-submission checklist.
+- **Evidence hygiene** — PII, credentials, and tokens are redacted from captured output automatically.
+- **Reproducible runs** — persistent per-phase state, cross-run diffing ("what's new since last scan").
+
+---
+
+## Methodology
+
+Vantage implements a **5-phase, non-linear workflow**. Phases are not strictly sequential: assets discovered during `hunt` feed new `recon`, and `validate` can return a finding to `hunt` for more work.
+
+```
+         ┌──────────────────────────────────────────────┐
+         ▼                                                │
+   ① RECON  ──►  ② MAP & RANK  ──►  ③ HUNT  ──►  ④ VALIDATE  ──►  ⑤ REPORT
+   enum/osint    attack-surface    vuln          7-Q Gate +      evidence
+   scope-gated   scoring/routing   detection     repro capture   hygiene
+         ▲                                         │
+         └─────────── new assets / pivots ◄────────┘
+```
+
+| Phase | Purpose |
+|-------|---------|
+| **① Recon** | Scope-gated asset discovery: subdomain enum, DNS resolution, HTTP probing, tech fingerprinting. |
+| **② Map & Rank** | Score the attack surface and route each asset to the relevant hunting techniques. |
+| **③ Hunt** | Run native detection logic per vulnerability class, driven by `knowledge/techniques.yml`. |
+| **④ Validate** | Capture reproduction steps and enforce the 7-Question Gate before a finding is accepted. |
+| **⑤ Report** | Emit Markdown/HTML/JSON reports with CVSS scoring and evidence hygiene applied. |
+
+### The 7-Question Gate
+
+Every finding must pass a native pre-submission checklist (`core/gate.py`) before it can be exported — e.g. *is the asset in scope? is the impact on the program's accepted-impact list? is it reproducible? is the evidence redacted?* A failed gate blocks report emission.
+
+### Scope boundary
+
+Vantage deliberately targets the **external attack surface**: web apps, APIs, OAuth/JWT, cloud misconfiguration, and external perimeter. It **excludes** internal Active Directory attacks, C2 frameworks, post-exploitation/persistence, and evasion. This boundary is a deliberate design choice that keeps Vantage squarely within authorized-testing use.
+
+---
+
+## Architecture
+
+```
+vantage/
+├── core/
+│   ├── scope.py        # hard authorization gate (allowlist / denylist)
+│   ├── gate.py         # 7-Question pre-submission gate
+│   ├── engine.py       # async scheduler + rate limiting
+│   ├── store.py        # SQLite: assets, findings, runs, phase-state
+│   └── config.py       # per-program profiles
+├── modules/
+│   ├── recon/          # phase 1 — enum, DNS, HTTP probe
+│   ├── rank/           # phase 2 — attack-surface scoring + routing
+│   ├── hunt/           # phase 3 — vulnerability detection logic
+│   └── validate/       # phase 4 — reproduction + gate enforcement
+├── knowledge/          # Vantage's OWN distilled data (not external plugins)
+│   ├── techniques.yml  #    vuln classes, signals, test patterns
+│   └── severity.yml    #    CVSS mapping + accepted-impact rules
+├── adapters/           # wrappers for OSS CLIs (subfinder, dnsx, httpx, naabu, nuclei)
+├── reports/            # evidence hygiene + md/html/json exporters + templates
+└── cli.py              # vantage recon|rank|hunt|validate|report <program>
+```
+
+### Design principles
+
+- **Scope and gate live in `core/`**, never in a module — they cannot be bypassed.
+- **Knowledge is data, not code** — vulnerability techniques and severity rules live in editable `knowledge/*.yml` files that Vantage owns.
+- **External engines are wrapped, not reimplemented** — Vantage shells out to maintained OSS tools via `adapters/`, which is what keeps it stable.
+- **State is persistent and reproducible** — SQLite tracks assets, findings, runs, and per-phase state for cross-run diffs.
+
+---
+
+## Tech stack
+
+| Concern | Choice |
+|---------|--------|
+| Language | Python 3.12 + `asyncio` |
+| Storage | SQLite (DuckDB optional for analytics) |
+| External engines | subfinder · dnsx · httpx · naabu · nuclei (wrapped via `adapters/`) |
+| Config | YAML program profiles |
+
+---
+
+## Roadmap
+
+| Phase | Deliverable | Status |
+|-------|-------------|--------|
+| **0** | Scaffold + `scope.py` + `gate.py` + SQLite schema + tests | ⬜ planned |
+| **1** | `recon/` — subfinder → dnsx → httpx, scope-gated, into asset store | ⬜ planned |
+| **2** | `rank/` — attack-surface scoring + routing | ⬜ planned |
+| **3** | `knowledge/techniques.yml` + `hunt/` native detectors | ⬜ planned |
+| **4** | `validate/` — 7-Question Gate + reproduction capture | ⬜ planned |
+| **5** | `reports/` — evidence hygiene, CVSS, templates, cross-run diffs | ⬜ planned |
+
+---
+
+## Status
+
+**Planning / pre-scaffold.** This README documents the agreed design. No code has been written yet; Phase 0 is next.
+
+## License
+
+TBD.
