@@ -1,0 +1,86 @@
+import pytest
+
+from vantage import __version__
+from vantage.cli import main
+
+
+def _write_profile(path, body=None):
+    path.write_text(
+        body
+        or (
+            "name: acme\n"
+            "authorization: https://h1/acme\n"
+            "scope:\n"
+            "  in_scope:\n"
+            "    - '*.acme.com'\n"
+            "  out_of_scope:\n"
+            "    - 'blog.acme.com'\n"
+            "accepted_impacts:\n"
+            "  - 'idor'\n"
+        ),
+        encoding="utf-8",
+    )
+    return str(path)
+
+
+def test_no_command_prints_help(capsys):
+    assert main([]) == 0
+    out = capsys.readouterr().out
+    assert "usage" in out.lower()
+
+
+def test_version(capsys):
+    with pytest.raises(SystemExit) as e:
+        main(["--version"])
+    assert e.value.code == 0
+    assert __version__ in capsys.readouterr().out
+
+
+def test_validate_profile_ok(tmp_path, capsys):
+    p = _write_profile(tmp_path / "acme.yml")
+    assert main(["validate-profile", p]) == 0
+    assert "OK: acme" in capsys.readouterr().out
+
+
+def test_validate_profile_bad(tmp_path, capsys):
+    bad = tmp_path / "bad.yml"
+    bad.write_text("name: x\n", encoding="utf-8")  # no authorization/scope
+    assert main(["validate-profile", str(bad)]) == 1
+    assert "invalid profile" in capsys.readouterr().err
+
+
+def test_validate_profile_missing_file(capsys):
+    assert main(["validate-profile", "does-not-exist.yml"]) == 1
+    assert "not found" in capsys.readouterr().err
+
+
+def test_scope_in(tmp_path, capsys):
+    p = _write_profile(tmp_path / "acme.yml")
+    assert main(["scope", p, "https://api.acme.com/x"]) == 0
+    assert "IN SCOPE" in capsys.readouterr().out
+
+
+def test_scope_out_denylisted(tmp_path, capsys):
+    p = _write_profile(tmp_path / "acme.yml")
+    assert main(["scope", p, "blog.acme.com"]) == 2
+    assert "OUT OF SCOPE" in capsys.readouterr().out
+
+
+def test_doctor_runs(capsys):
+    assert main(["doctor"]) == 0
+    assert "External tool check" in capsys.readouterr().out
+
+
+def test_recon_runs_with_tools_absent(tmp_path, capsys):
+    p = _write_profile(tmp_path / "acme.yml")
+    db = str(tmp_path / "db.sqlite")
+    assert main(["recon", p, "--db", db]) == 0
+    out = capsys.readouterr().out
+    assert "Recon summary" in out
+
+
+def test_recon_bad_profile(tmp_path, capsys):
+    bad = tmp_path / "bad.yml"
+    bad.write_text("name: x\n", encoding="utf-8")
+    assert main(["recon", str(bad)]) == 1
+    assert "invalid profile" in capsys.readouterr().err

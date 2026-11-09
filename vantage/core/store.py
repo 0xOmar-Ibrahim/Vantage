@@ -25,21 +25,21 @@ CREATE TABLE IF NOT EXISTS runs (
 );
 
 CREATE TABLE IF NOT EXISTS assets (
-    key        TEXT PRIMARY KEY,
     program    TEXT NOT NULL,
+    key        TEXT NOT NULL,
     host       TEXT NOT NULL,
     port       INTEGER,
     scheme     TEXT,
     path       TEXT DEFAULT '',
     source     TEXT DEFAULT '',
     tags       TEXT DEFAULT '[]',
-    first_seen REAL NOT NULL
+    first_seen REAL NOT NULL,
+    PRIMARY KEY (program, key)
 );
-CREATE INDEX IF NOT EXISTS idx_assets_program ON assets(program);
 
 CREATE TABLE IF NOT EXISTS findings (
-    key        TEXT PRIMARY KEY,
     program    TEXT NOT NULL,
+    key        TEXT NOT NULL,
     title      TEXT NOT NULL,
     vuln_class TEXT NOT NULL,
     host       TEXT NOT NULL,
@@ -48,9 +48,9 @@ CREATE TABLE IF NOT EXISTS findings (
     evidence   TEXT DEFAULT '',
     repro_steps TEXT DEFAULT '[]',
     validated  INTEGER DEFAULT 0,
-    first_seen REAL NOT NULL
+    first_seen REAL NOT NULL,
+    PRIMARY KEY (program, key)
 );
-CREATE INDEX IF NOT EXISTS idx_findings_program ON findings(program);
 """
 
 
@@ -96,7 +96,7 @@ class Store:
     def upsert_asset(self, asset: Asset) -> bool:
         """Insert an asset if new. Returns True if newly inserted, False if seen."""
         existing = self.conn.execute(
-            "SELECT 1 FROM assets WHERE key=?", (asset.key,)
+            "SELECT 1 FROM assets WHERE program=? AND key=?", (asset.program, asset.key)
         ).fetchone()
         if existing:
             return False
@@ -128,7 +128,7 @@ class Store:
     def upsert_finding(self, finding: Finding) -> bool:
         """Insert a finding if new. Returns True if newly inserted, False if dup."""
         existing = self.conn.execute(
-            "SELECT 1 FROM findings WHERE key=?", (finding.key,)
+            "SELECT 1 FROM findings WHERE program=? AND key=?", (finding.program, finding.key)
         ).fetchone()
         if existing:
             return False
