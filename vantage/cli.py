@@ -7,7 +7,16 @@ usable and testable from the command line now.
 from __future__ import annotations
 
 import argparse
+import os
 import sys
+
+# Allow running this file directly (IDE "Run", `python vantage/cli.py`) in
+# addition to `python -m vantage` and the installed `vantage` entry point.
+# Running a file as a script leaves it without package context, which breaks the
+# relative imports below; this restores it before they execute.
+if __package__ in (None, ""):
+    sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+    __package__ = "vantage"
 
 from . import __version__
 from .adapters import DnsxAdapter, HttpxAdapter, SubfinderAdapter

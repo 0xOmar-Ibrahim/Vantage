@@ -23,6 +23,26 @@ def _write_profile(path, body=None):
     return str(path)
 
 
+def test_runnable_as_module_and_script():
+    import subprocess
+    import sys
+    from pathlib import Path
+
+    root = Path(__file__).resolve().parent.parent
+    # python -m vantage
+    r1 = subprocess.run(
+        [sys.executable, "-m", "vantage", "--version"],
+        cwd=root, capture_output=True, text=True,
+    )
+    assert r1.returncode == 0 and "vantage" in r1.stdout
+    # python vantage/cli.py  (direct file execution — the previously broken case)
+    r2 = subprocess.run(
+        [sys.executable, str(root / "vantage" / "cli.py"), "--version"],
+        capture_output=True, text=True,
+    )
+    assert r2.returncode == 0 and "vantage" in r2.stdout
+
+
 def test_no_command_prints_help(capsys):
     assert main([]) == 0
     out = capsys.readouterr().out
