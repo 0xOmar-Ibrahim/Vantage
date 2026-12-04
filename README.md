@@ -43,7 +43,7 @@ Vantage implements a **5-phase, non-linear workflow**. Phases are not strictly s
 | **② Map & Rank** | Score the attack surface and route each asset to the relevant hunting techniques. |
 | **③ Hunt** | Run native detection logic per vulnerability class, driven by `knowledge/techniques.yml`. |
 | **④ Validate** | Capture reproduction steps and enforce the 7-Question Gate before a finding is accepted. |
-| **⑤ Report** | Emit Markdown/HTML/JSON reports with CVSS scoring and evidence hygiene applied. |
+| **⑤ Report** | Emit Markdown or JSON reports with CVSS scoring and evidence hygiene applied. |
 
 ### The 7-Question Gate
 
@@ -94,8 +94,9 @@ vantage/
 | Concern | Choice |
 |---------|--------|
 | Language | Python 3.12 + `asyncio` |
-| Storage | SQLite (DuckDB optional for analytics) |
-| External engines | subfinder · dnsx · httpx · naabu · nuclei (wrapped via `adapters/`) |
+| Storage | SQLite |
+| External engines | subfinder · dnsx · httpx (optional, wrapped via `adapters/`; native fallbacks built in) |
+| Quality | 225 tests (pytest) · `ruff` lint |
 | Config | YAML program profiles |
 
 ---
@@ -110,10 +111,12 @@ vantage/
 | **3** | `knowledge/techniques.yml` + `hunt/` native detectors | ✅ v0.5.0 |
 | **4** | `validate/` — 7-Question Gate + reproduction capture | ✅ v0.6.0 |
 | **5** | `reports/` — evidence hygiene, CVSS, templates, cross-run diffs | ✅ v0.7.0 |
+| **6** | `vantage run` — all five phases in one command | ✅ v0.8.0 |
+| **7** | Native recon fallbacks — works with no external tools installed | ✅ v0.9.0 |
 
 ---
 
-## Quick start (Phase 0)
+## Quick start
 
 ```bash
 pip install -e ".[dev]"
@@ -183,23 +186,13 @@ in a profile's `in_scope` — they are always probed, even if crt.sh is rate-lim
 
 ## Status
 
-**All five phases complete (v0.7.0).** The full `recon → rank → hunt → validate
-→ report` methodology is implemented end to end. The report phase renders the
-validated findings as Markdown or JSON with CVSS-aligned scores, redacted
-evidence, numbered reproduction steps, and cross-run diffing (new findings are
-flagged and, with `--record`, tracked so later reports show only what changed).
-Only findings that passed the 7-Question Gate are ever reported. Currently **205
-tests** passing (unit, CLI, live HTTP server, full-pipeline integration,
-concurrency), with a clean `ruff` lint.
+**v0.9.0 — all five phases complete.** The full `recon → rank → hunt → validate → report` methodology runs
+end to end, either phase by phase or in one command with `vantage run`. Reports contain only findings that
+passed the 7-Question Gate, with CVSS-aligned scores, redacted evidence, numbered reproduction steps and
+cross-run diffing (`--record` tracks what is new since the last report).
 
-**`vantage run` (v0.8.0)** chains all five phases over one store in a single
-command, so a whole engagement runs end to end: `vantage run programs/example.yml`.
-Progress is written to stderr and the final report to stdout.
-
-**Native recon fallbacks (v0.9.0)** mean recon works with **zero external tools
-installed** — subdomains via crt.sh, resolution via the standard library, and
-HTTP probing (with tech fingerprinting) via Vantage's own client. Currently
-**225 tests** passing, clean `ruff`.
+**225 tests passing** — unit, CLI, a live local HTTP server, full-pipeline integration and concurrency — with a
+clean `ruff` lint.
 
 ## License
 
